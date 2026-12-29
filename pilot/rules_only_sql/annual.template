@@ -1,0 +1,5 @@
+SELECT __YEAR__ AS year,
+ ARRAY(SELECT AS STRUCT * EXCEPT(y) FROM rule_year_cases WHERE y=__YEAR__ ORDER BY state) AS states,
+ (SELECT AS STRUCT IFNULL(SUM(new_patterns),0) AS new_patterns,IFNULL(SUM(new_uncached),0) AS new_uncached,
+  IFNULL(SUM(estimated_input_tokens),0) AS estimated_input_tokens
+  FROM rule_year_patterns WHERE first_year=__YEAR__) AS ai

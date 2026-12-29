@@ -1,0 +1,4 @@
+CREATE TEMP TABLE scale_rare_names AS
+SELECT block,COUNT(*) AS frequency
+FROM `__INVENTORY__` WHERE block IS NOT NULL
+GROUP BY block HAVING COUNT(*)<=64

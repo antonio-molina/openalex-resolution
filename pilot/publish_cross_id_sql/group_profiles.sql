@@ -1,0 +1,6 @@
+SELECT p.* REPLACE(COALESCE(s.n,p.authorships) AS authorships,COALESCE(s.works,p.works) AS works,
+ COALESCE(s.first_year,p.first_year) AS first_year,COALESCE(s.last_year,p.last_year) AS last_year,
+ COALESCE(s.historical,p.historical_authorships) AS historical_authorships,
+ COALESCE(s.in_2025,p.authorships_2025) AS authorships_2025,COALESCE(s.in_2026,p.authorships_2026) AS authorships_2026,
+ COALESCE(s.by_year_json,p.by_year_json) AS by_year_json,COALESCE(s.aliases_json,p.aliases_json) AS aliases_json)
+FROM `__BASE__.group_profiles` p LEFT JOIN `__DEST__.affected_profile_stats` s USING(profile_ref)

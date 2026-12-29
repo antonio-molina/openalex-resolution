@@ -1,0 +1,48 @@
+WITH candidates AS (
+ SELECT i.w,i.k,i.ts,
+  CASE WHEN d.profile_ref IS NOT NULL THEN d.reason_code
+       WHEN i.gate='invalid_reported_orcid' THEN 'context_reported_orcid_failed_validation'
+       WHEN i.gate='protected' OR v.w IS NOT NULL THEN 'context_protected_attribution'
+       WHEN i.gate='incomplete_name' THEN 'context_incomplete_or_group_name'
+       WHEN i.gate='large_team' THEN 'context_team_over_limit'
+       WHEN c.decision IS NOT NULL AND c.decision!='accepted' THEN CONCAT('context_',c.decision)
+       WHEN n.n>160 THEN 'context_neighborhood_over_limit'
+       WHEN n.w IS NOT NULL THEN 'context_insufficient_whole_group_support'
+       WHEN s.seed IS NOT NULL THEN 'context_seed_candidate_lacks_corroboration'
+       ELSE 'context_insufficient_corroboration' END AS reason_code,
+  d.profile_ref,d.explanation,d.rule,d.normalized_name,d.peer_w,d.peer_ts,d.peer_k,
+  d.affiliation_offset,d.peer_affiliation_offset,d.collaborators,d.openalex_candidate_hint
+ FROM m_inventory i
+ LEFT JOIN m_delta d ON d.w=i.w AND d.k=i.k
+ LEFT JOIN m_version_guards v ON v.w=i.w
+ LEFT JOIN m_neighborhoods n ON n.w=i.w AND n.k=i.k
+ LEFT JOIN m_clique_policy c ON c.signature=n.signature
+ LEFT JOIN m_seed_lookup s ON s.seed=i.seed
+ WHERE i.role='target'
+), final_assignments AS (
+ SELECT a.work_id,a.source_updated_at,a.author_offset,COALESCE(c.profile_ref,a.profile_ref) AS profile_ref,
+        IF(c.profile_ref IS NULL,a.profile_state,'grouped') AS profile_state,
+        COALESCE(c.reason_code,a.reason_code) AS reason_code,
+        IF(c.reason_code IS NULL,TO_JSON(a.evidence),TO_JSON(STRUCT(
+         c.normalized_name AS normalized_name,
+         IF(c.peer_w IS NULL,NULL,CONCAT('https://openalex.org/W',CAST(c.peer_w AS STRING))) AS peer_work_id,
+         c.peer_ts AS peer_source_updated_at,c.peer_k AS peer_author_offset,c.rule AS rule,
+         c.affiliation_offset,c.peer_affiliation_offset,c.collaborators,c.openalex_candidate_hint))) AS evidence,
+        COALESCE(c.explanation,CASE c.reason_code
+          WHEN 'context_reported_orcid_failed_validation' THEN 'The reported ORCID failed validation, and this authorship retains its separate profile.'
+          WHEN 'context_protected_attribution' THEN 'A work or byline safeguard prevents an automatic assignment.'
+          WHEN 'context_incomplete_or_group_name' THEN 'The byline does not provide a usable full personal name for this comparison.'
+          WHEN 'context_neighborhood_over_limit' THEN 'Too many bylines passed the pair checks to validate the proposed group at the tested limit.'
+          WHEN 'context_team_over_limit' THEN 'The work has a team larger than the tested limit, so the authorship keeps its separate profile.'
+          WHEN 'context_competing_existing_profiles' THEN 'The evidence points to more than one existing profile. This authorship keeps its separate profile.'
+          WHEN 'context_multiple_context_groups_for_profile' THEN 'Several separate evidence groups point to the same existing profile. This authorship keeps its separate profile.'
+          WHEN 'context_work_or_doi_already_in_profile' THEN 'The candidate profile already has an authorship on this work or DOI.'
+          WHEN 'context_insufficient_whole_group_support' THEN 'Some comparisons passed, but the works lack mutual corroboration for a shared profile.'
+          WHEN 'context_seed_candidate_lacks_corroboration' THEN 'The OpenAlex author ID suggests a profile, but the raw bylines lack sufficient affiliation and collaborator corroboration.'
+          WHEN 'context_insufficient_corroboration' THEN 'The raw bylines lack sufficient affiliation and collaborator evidence for a shared profile.'
+          ELSE a.explanation END) AS explanation,
+        c.profile_ref IS NOT NULL AS changed
+ FROM `singular-ally-404614.openalex_resolution_sept26_orcid_2014_2026_v1.authorship_assignments` a
+ LEFT JOIN candidates c ON a.work_id=CONCAT('https://openalex.org/W',CAST(c.w AS STRING))
+   AND a.source_updated_at=c.ts AND a.author_offset=c.k
+)

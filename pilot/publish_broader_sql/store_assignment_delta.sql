@@ -1,0 +1,1 @@
+SELECT * EXCEPT(invalid) FROM `__ASSIGNMENT_DELTA__`

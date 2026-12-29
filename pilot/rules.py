@@ -5,7 +5,9 @@ import re
 
 from .evidence import key, norm, orcid, require, yes
 
-VERSION = '2026-pilot-v1'
+LEGACY_VERSION = '2026-pilot-v1'
+VERSION = '2026-pilot-v2'
+VERSIONS = (LEGACY_VERSION, VERSION)
 TEAM_LIMIT = 30
 MAX_BLOCK = 160
 RARE = 16  # Phase 0 approximate p99. Experimental, not a precision guarantee.
@@ -63,7 +65,7 @@ def features(row, repeated, mask=False):
                 team=team if int(row['n'])<=TEAM_LIMIT else set())
 
 
-def compare(a,b,x,y):
+def compare(a,b,x,y,*,version=VERSION):
     """Use only the current evidence. Neither input seed is consulted."""
     shared_people = sorted(x['team'] & y['team'])
     shared_orgs = sorted(x['institutions'] & y['institutions'])
@@ -82,13 +84,15 @@ def compare(a,b,x,y):
         reason = 'guarded'
     elif same and (shared_orgs or count):
         reason = 'account_supported'
+    elif same and version==VERSION and a['block']==b['block'] and full_name(a['block']):
+        reason = 'account_full_name'
     elif corroboration:
         reason = 'team_supported'
     elif same:
         reason = 'account_only_review'
     else:
         reason = 'insufficient'
-    return dict(reason=reason, compatible=reason in ('account_supported','team_supported'),
+    return dict(reason=reason, compatible=reason in ('account_supported','account_full_name','team_supported'),
                 same_account=same, different_accounts=different, shared_team=shared_people,
                 shared_institutions=shared_orgs, same_topic=topic)
 
@@ -109,13 +113,14 @@ def complete_link(keys, pairs):
     return {i:min(g) for i,g in groups.items()}
 
 
-def resolve_block(rows, mask=False):
+def resolve_block(rows, mask=False, *, version=VERSION):
+    require(version in VERSIONS,'Unknown rule version')
     require(0<len(rows)<=MAX_BLOCK,'Outside reviewed pilot bound')
     lookup = {key(r):r for r in rows}
     require(len(lookup)==len(rows) and len({r['block'] for r in rows})==1,'Invalid block')
     keys = sorted(lookup)
     work_counts = Counter(r['id'] for r in rows)
     attrs = {k:features(lookup[k],work_counts[k[0]]>1,mask) for k in keys}
-    pairs = {(a,b):compare(lookup[a],lookup[b],attrs[a],attrs[b]) for a,b in combinations(keys,2)}
+    pairs = {(a,b):compare(lookup[a],lookup[b],attrs[a],attrs[b],version=version) for a,b in combinations(keys,2)}
     membership = complete_link(keys,pairs)
     return attrs,pairs,membership

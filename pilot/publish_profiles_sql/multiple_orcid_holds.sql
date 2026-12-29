@@ -1,0 +1,2 @@
+SELECT case_id,side,work_id,source_updated_at,author_offset,review_status
+FROM `singular-ally-404614.openalex_resolution_sept26_2026_v1.multiple_orcid_holds`

@@ -1,0 +1,20 @@
+CREATE TEMP TABLE os_merge_proof___KEY_SHARD_PAD__ AS
+WITH matched AS (
+ SELECT p.a,p.b,r.kind,l,h FROM os_roster___KEY_SHARD_PAD__ r CROSS JOIN UNNEST(r.targets) a
+ JOIN os_merge_guards p ON p.a=a.ref AND p.guard='eligible'
+ JOIN UNNEST(r.targets) b ON p.b=b.ref
+ CROSS JOIN UNNEST(a.witnesses) l CROSS JOIN UNNEST(b.witnesses) h
+ WHERE r.established BETWEEN 2 AND 12 AND l.w!=h.w AND l.paper_key!=h.paper_key
+), witnessed AS (
+ SELECT m.*,IFNULL(a.topic=b.topic,FALSE) AS common_topic
+ FROM matched m JOIN `__WORKS__` a ON a.w=m.l.w AND a.ts=m.l.ts
+ JOIN `__WORKS__` b ON b.w=m.h.w AND b.ts=m.h.ts
+ WHERE m.kind=1 OR IFNULL(a.subfield=b.subfield,FALSE) OR IFNULL(a.topic=b.topic,FALSE)
+)
+SELECT a,b,LOGICAL_OR(kind=1) AS account_witness,
+ ARRAY_AGG(DISTINCT IF(kind IN (2,4),l.paper_key,NULL) IGNORE NULLS LIMIT 4) AS left_aff,
+ ARRAY_AGG(DISTINCT IF(kind IN (2,4),h.paper_key,NULL) IGNORE NULLS LIMIT 4) AS right_aff,
+ ARRAY_AGG(DISTINCT IF(kind IN (3,5),l.paper_key,NULL) IGNORE NULLS LIMIT 4) AS left_team,
+ ARRAY_AGG(DISTINCT IF(kind IN (3,5),h.paper_key,NULL) IGNORE NULLS LIMIT 4) AS right_team,
+ ARRAY_AGG(STRUCT(kind,l,h,common_topic) ORDER BY (kind=1) DESC,common_topic DESC,l.w DESC,h.w DESC LIMIT 4) AS proof
+FROM witnessed GROUP BY a,b

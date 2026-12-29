@@ -1,0 +1,16 @@
+CREATE TEMP TABLE xid_hits___PART__
+PARTITION BY RANGE_BUCKET(shard, GENERATE_ARRAY(0, 16, 1)) AS
+WITH all_postings AS (
+ __KEY_UNION__
+), pending_keys AS (
+ SELECT w,k,key FROM all_postings WHERE pending
+)
+SELECT DISTINCT MOD(j.w,16) AS shard,j.w,j.k,p.ref,
+ (SELECT MIN(work) FROM UNNEST(p.works) work WHERE work!=j.w) AS lo,
+ (SELECT MAX(work) FROM UNNEST(p.works) work WHERE work!=j.w) AS hi,
+ (SELECT COUNTIF(work!=j.w)>=2 FROM UNNEST(p.works) work) AS multiple,
+ p.grouped
+FROM pending_keys j JOIN xid_index___PART__ i USING(key)
+CROSS JOIN UNNEST(IF(i.refs>192,[STRUCT(CAST(NULL AS STRING) AS ref,ARRAY<INT64>[] AS works,FALSE AS grouped)],
+ i.profiles)) p
+WHERE i.refs>192 OR EXISTS(SELECT 1 FROM UNNEST(p.works) work WHERE work!=j.w)

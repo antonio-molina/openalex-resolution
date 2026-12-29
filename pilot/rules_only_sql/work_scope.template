@@ -1,0 +1,9 @@
+CREATE TEMP TABLE work_scope AS
+SELECT SAFE_CAST(REGEXP_EXTRACT(work_id,r'/W([0-9]+)$') AS INT64) AS w,
+ source_updated_at AS ts,EXTRACT(YEAR FROM publication_date) AS y,doi,authors_count AS n,
+ dispositions,group_refs_hex,
+ IFNULL((__IMPORTER_WHERE__),FALSE) AS eligible,
+ IFNULL(type='retraction' OR is_retracted,FALSE) AS sensitive
+FROM `singular-ally-404614.openalex_resolution_sept26_replay_2014_2026_v1.work_versions` p
+LEFT JOIN `singular-ally-404614.openalex_sept26.works_raw` r
+ ON r.id=work_id AND r.updated_date=source_updated_at

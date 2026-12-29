@@ -1,0 +1,13 @@
+CREATE TEMP TABLE xid_scores___PART__ AS
+WITH candidate AS (
+ SELECT * FROM xid_strong_score___PART__ UNION ALL SELECT * FROM xid_weak_score___PART__
+)
+SELECT w,k,ref,held,established,conflicting_accounts,
+ SAFE_CAST(JSON_VALUE(score,'$.points') AS INT64) AS points,
+ SAFE_CAST(JSON_VALUE(score,'$.publications') AS INT64) AS publications,
+ JSON_VALUE(score,'$.kind') AS kind,
+ JSON_VALUE(score,'$.duplicate')='true' AS duplicate,
+ JSON_VALUE(score,'$.conflict')='true' AS conflict,
+ JSON_QUERY(score,'$.components') AS components,
+ JSON_QUERY(score,'$.proof') AS proof
+FROM candidate

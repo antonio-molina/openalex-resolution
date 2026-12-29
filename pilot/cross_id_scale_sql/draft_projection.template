@@ -1,0 +1,25 @@
+WITH draft AS (
+ SELECT PARSE_JSON(payload) AS decision FROM xid_final_exact_archive
+), routes AS (
+ SELECT SAFE_CAST(JSON_VALUE(decision,'$.w') AS INT64) AS w,
+  SAFE_CAST(JSON_VALUE(decision,'$.k') AS INT64) AS k,
+  SAFE_CAST(JSON_VALUE(decision,'$.source_updated_at') AS TIMESTAMP) AS ts,
+  JSON_VALUE(decision,'$.profile_ref') AS profile_ref,
+  JSON_VALUE(decision,'$.previous_ref') AS previous_ref,
+  JSON_VALUE(decision,'$.reason') AS reason,
+  JSON_VALUE(decision,'$.explanation') AS explanation,decision
+ FROM draft
+)
+SELECT a.* REPLACE(
+ IF(d.w IS NULL,a.profile_ref,d.profile_ref) AS profile_ref,
+ IF(d.w IS NULL,a.profile_state,'grouped') AS profile_state,
+ IF(d.w IS NULL,a.reason_code,d.reason) AS reason_code,
+ IF(d.w IS NULL,a.evidence,TO_JSON(STRUCT(
+   d.previous_ref AS previous_profile_ref,d.profile_ref AS recipient_ref,
+   JSON_QUERY(d.decision,'$.components') AS ranking,
+   JSON_QUERY(d.decision,'$.witnesses') AS witnesses))) AS evidence,
+ COALESCE(d.explanation,a.explanation) AS explanation
+)
+FROM `__BASE__.authorship_assignments` a
+LEFT JOIN routes d ON a.work_id=CONCAT('https://openalex.org/W',d.w)
+ AND a.source_updated_at=d.ts AND a.author_offset=d.k AND a.profile_ref=d.previous_ref

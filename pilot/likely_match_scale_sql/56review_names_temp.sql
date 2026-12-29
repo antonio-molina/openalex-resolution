@@ -1,0 +1,5 @@
+CREATE TEMP TABLE lm_review_names AS
+SELECT p.w,p.k,p.ts,p.ref,
+ r.authorships.list[SAFE_OFFSET(p.k)].element.raw_author_name AS raw_name,
+ r.authorships.list[SAFE_OFFSET(p.k)].element.raw_orcid AS raw_orcid
+FROM lm_review_keys p JOIN `__RAW__` r ON r.id=CONCAT('https://openalex.org/W',p.w) AND r.updated_date=p.ts

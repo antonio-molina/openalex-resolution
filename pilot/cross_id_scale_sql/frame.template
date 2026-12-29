@@ -1,0 +1,19 @@
+CREATE TEMP TABLE xid_frame___PART__ AS
+WITH all_hits AS (
+ __HIT_UNION__
+), per_profile AS (
+ SELECT w,k,ref,LOGICAL_OR(multiple) OR MIN(lo)!=MAX(hi) AS has_two,
+ LOGICAL_OR(grouped) AS has_established_member
+ FROM all_hits GROUP BY w,k,ref
+), input AS (
+ SELECT w,k,COUNTIF(ref IS NULL)>0 AS saturated,COUNTIF(ref IS NOT NULL) AS candidates,
+ ARRAY_AGG(ref IGNORE NULLS ORDER BY ref LIMIT 128) AS profile_refs,
+ COUNTIF(has_two AND has_established_member)>0 AS maybe_anchor
+ FROM per_profile GROUP BY w,k
+)
+SELECT w,k,candidates,IFNULL(profile_refs,[]) AS profile_refs,
+ CASE WHEN saturated THEN 'context_frame_bound'
+  WHEN candidates>128 THEN 'candidate_search_bound'
+  WHEN NOT maybe_anchor THEN 'insufficient_potential_anchor'
+  ELSE 'check_history' END AS gate
+FROM input

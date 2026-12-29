@@ -1,0 +1,18 @@
+CREATE TEMP TABLE ct_edges___SHARD__ AS
+WITH mentions AS (
+ SELECT w,ts,k,profile_ref,state,account,paper,year,name_key,peers FROM ct_mentions WHERE shard=__SHARD__
+), postings AS (
+ SELECT m.*,collaborator FROM mentions m CROSS JOIN UNNEST(peers) collaborator
+), joined_posts AS (
+ SELECT s.profile_ref AS source,t.profile_ref AS target,s.w AS w,s.k AS k,s.ts AS ts,s.year,s.account AS source_account,
+  t.w AS qw,t.k AS qk,t.ts AS qts,t.account AS evidence_account,t.paper AS qpaper,s.name_key,
+  ARRAY(SELECT a FROM UNNEST(s.peers) a WHERE a IN UNNEST(t.peers) ORDER BY a) AS common,s.collaborator
+ FROM postings s JOIN postings t USING(name_key,collaborator)
+ WHERE s.state='provisional' AND s.profile_ref!=t.profile_ref AND s.w!=t.w AND s.paper!=t.paper
+), witnesses AS (
+ SELECT * EXCEPT(collaborator) FROM joined_posts WHERE ARRAY_LENGTH(common)>=2 AND common[OFFSET(0)]=collaborator
+)
+SELECT source,target,name_key,COUNT(DISTINCT qpaper) AS supporting_papers,
+ ARRAY_AGG(STRUCT(w,k,ts,year,source_account,qw,qk,qts,evidence_account,common)
+  ORDER BY ARRAY_LENGTH(common) DESC,year DESC,qw DESC,k,qk LIMIT 4) AS witnesses
+FROM witnesses GROUP BY source,target,name_key

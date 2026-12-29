@@ -1,0 +1,14 @@
+CREATE TEMP TABLE os_roster___KEY_SHARD_PAD__ AS
+WITH keys AS (
+ __KEY_UNION_PARTITION__
+), papers AS (
+ SELECT kind,token,ref,paper_key,
+ ARRAY_AGG(STRUCT(w,k,ts,paper_key) ORDER BY w DESC,k LIMIT 1)[OFFSET(0)] AS witness
+ FROM keys WHERE state='grouped' GROUP BY kind,token,ref,paper_key
+), postings AS (
+ SELECT kind,token,ref,ARRAY_AGG(witness ORDER BY witness.w DESC,witness.k LIMIT 3) AS witnesses
+ FROM papers GROUP BY kind,token,ref
+)
+SELECT kind,token,COUNT(*) AS established,
+ ARRAY_AGG(STRUCT(ref,witnesses) ORDER BY ref LIMIT 13) AS targets
+FROM postings GROUP BY kind,token

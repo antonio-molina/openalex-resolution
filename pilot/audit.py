@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from .budget import CUMULATIVE_LIMIT_USD
 from .evidence import read_extract, require
 from .resolve import process
 
@@ -39,14 +40,15 @@ def audit(root, prior):
     require(all(int(t['expirationTime'])-int(t['creationTime'])==86400000 for t in sizes.values()),'Check expiry')
     gb = sum(int(t['numBytes']) for t in sizes.values())/2**30
     inputs = read_extract(root)
-    replay = process(list(reversed(inputs)))
+    report = json.loads((root/'proposals/report.json').read_text())
+    replay = process(list(reversed(inputs)),version=report['rule_version'])
     for name,obj in replay.items():
         saved = json.loads((root/'proposals'/(name+'.json')).read_text())
         require(saved==json.loads(json.dumps(obj)),f'Non-reproducible {name}')
     cost = total*16/2**40
-    require(cost<=15 and prior+cost+4<=100,'Budget violation')
+    require(cost<=15 and prior+cost+4<=CUMULATIVE_LIMIT_USD,'Budget violation')
     return dict(jobs=len(jobs),billed=total,analysis=cost,temp_gib=gb,storage=gb/300,
-                prior=prior,cumulative=prior+cost+gb/300,remaining=100-prior-cost-gb/300)
+                prior=prior,cumulative=prior+cost+gb/300,remaining=CUMULATIVE_LIMIT_USD-prior-cost-gb/300)
 
 
 if __name__=='__main__':

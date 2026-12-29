@@ -1,0 +1,7 @@
+CREATE TEMP TABLE ar_d00 AS
+SELECT DISTINCT COALESCE(a.target,r.a) AS source,COALESCE(b.target,r.b) AS target
+FROM __PREVIOUS_PORTFOLIO_ROUTES__ r
+LEFT JOIN __PREVIOUS_PORTFOLIO_ACCEPTED__ y ON r.a=y.a AND r.b=y.b
+LEFT JOIN __PREVIOUS_RETIRED__ a ON a.source=r.a
+LEFT JOIN __PREVIOUS_RETIRED__ b ON b.source=r.b
+WHERE y.a IS NULL AND COALESCE(a.target,r.a)!=COALESCE(b.target,r.b)

@@ -1,0 +1,11 @@
+SELECT work_num,source_updated_at,authorships,affiliations FROM `singular-ally-404614.openalex_resolution_sept26_institutions_2014_2026_v1.work_decisions_00`
+UNION ALL
+SELECT work_num,source_updated_at,authorships,affiliations FROM `singular-ally-404614.openalex_resolution_sept26_institutions_2014_2026_v1.work_decisions_01`
+UNION ALL
+SELECT work_num,source_updated_at,authorships,affiliations FROM `singular-ally-404614.openalex_resolution_sept26_institutions_2014_2026_v1.work_decisions_02`
+UNION ALL
+SELECT work_num,source_updated_at,authorships,affiliations FROM `singular-ally-404614.openalex_resolution_sept26_institutions_2014_2026_v1.work_decisions_03`
+UNION ALL
+SELECT work_num,source_updated_at,authorships,affiliations FROM `singular-ally-404614.openalex_resolution_sept26_institutions_2014_2026_v1.work_decisions_04`
+UNION ALL
+SELECT work_num,source_updated_at,authorships,affiliations FROM `singular-ally-404614.openalex_resolution_sept26_institutions_2014_2026_v1.work_decisions_05`

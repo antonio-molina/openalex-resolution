@@ -1,0 +1,6 @@
+CREATE TEMP TABLE ct_corrections AS
+SELECT CAST(JSON_VALUE(j,'$.w') AS INT64) AS w,CAST(JSON_VALUE(j,'$.k') AS INT64) AS k,
+ TIMESTAMP_MICROS(CAST(JSON_VALUE(j,'$.source_updated_at_us') AS INT64)) AS ts,JSON_VALUE(j,'$.profile_ref') AS profile_ref,
+ JSON_VALUE(j,'$.prior_effective_orcid') AS prior_effective_orcid,JSON_VALUE(j,'$.raw_orcid') AS raw_orcid,
+ JSON_VALUE(j,'$.explanation') AS explanation,JSON_VALUE_ARRAY(j,'$.sources') AS sources
+FROM UNNEST(JSON_QUERY_ARRAY(PARSE_JSON(__CORRECTIONS__))) j

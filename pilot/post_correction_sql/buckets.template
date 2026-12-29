@@ -1,0 +1,15 @@
+CREATE TEMP TABLE corrected_feature_buckets___SHARD__ AS
+WITH features AS (
+ SELECT * FROM corrected_slim_affiliations WHERE shard=__SHARD__
+ UNION ALL SELECT * FROM corrected_slim_teams WHERE shard=__SHARD__
+), peers AS (
+ SELECT seed,f.kind,f.signature,p.profile_ref,p.profile_state,p.block,MAX(p.seed_corrections) AS seed_corrections,
+  ARRAY_AGG(STRUCT(w,k,f.evidence_offset) ORDER BY w DESC,k,f.evidence_offset LIMIT 1)[OFFSET(0)] AS witness
+ FROM features f JOIN corrected_seed_position_index p USING(shard,seed,w,k) WHERE shard=__SHARD__
+ GROUP BY seed,f.kind,f.signature,p.profile_ref,p.profile_state,p.block
+)
+SELECT seed,kind,signature,ARRAY_AGG(STRUCT(profile_ref,profile_state,block,witness)
+  ORDER BY (profile_state='provisional'),profile_ref,block LIMIT 257) AS peers,
+ COUNT(DISTINCT profile_ref) AS profiles, COUNT(*) AS positions,MAX(seed_corrections)>0 AS seed_corrected
+FROM peers GROUP BY seed,kind,signature
+HAVING COUNT(DISTINCT profile_ref)>1 AND (COUNTIF(profile_state!='provisional')>0 OR MAX(seed_corrections)>0)

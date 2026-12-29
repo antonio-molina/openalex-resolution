@@ -1,0 +1,10 @@
+CREATE TEMP TABLE xid_evidence___PART__ AS
+WITH incoming AS (SELECT w,k FROM xid_scope___PART__ WHERE gate='score')
+SELECT p.w,p.k,p.ref,
+ TO_JSON_STRING(STRUCT(p.w,p.k,h.year,h.topic,h.topic_family,h.doi,CAST(h.title_key AS STRING) AS title_key,
+   TO_JSON_STRING([COALESCE(p.block,''),COALESCE(p.block,''),NORMALIZE(COALESCE(p.block,''),NFD)]) AS name,p.institutions,p.coauthors)) AS payload,
+ incoming.w IS NOT NULL AS target,wanted.ref IS NOT NULL AS peer
+FROM xid_positions p LEFT JOIN incoming USING(w,k) LEFT JOIN xid_wanted wanted USING(ref)
+JOIN xid_headers h ON h.shard=p.shard AND h.w=p.w
+WHERE p.shard BETWEEN __START__ AND __END__ AND h.shard BETWEEN __START__ AND __END__
+   AND (incoming.w IS NOT NULL OR wanted.ref IS NOT NULL)

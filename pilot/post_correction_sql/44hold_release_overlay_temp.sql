@@ -1,0 +1,3 @@
+CREATE TEMP TABLE corrected_hold_release_overlay AS
+SELECT profile_ref,held_bylines,reason_code,removed_positions,name_verdict,canonical_name,decision
+FROM corrected_hold_recheck WHERE clear_hold

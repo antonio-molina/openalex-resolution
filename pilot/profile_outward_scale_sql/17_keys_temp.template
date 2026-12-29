@@ -1,0 +1,27 @@
+CREATE TEMP TABLE os_keys___PART_PAD__
+PARTITION BY RANGE_BUCKET(shard, GENERATE_ARRAY(0, 16, 1)) AS
+WITH positioned AS (
+ SELECT c.ref,c.state,c.w,c.k,c.ts,FARM_FINGERPRINT(c.paper) AS paper_key,c.account,f.seed,
+ f.institutions,f.coauthors,
+ ARRAY(SELECT DISTINCT x FROM UNNEST(REGEXP_EXTRACT_ALL(
+   REGEXP_REPLACE(NORMALIZE_AND_CASEFOLD(c.block,NFKD),r'\p{M}',''),r'[\p{L}]{2,}')) x ORDER BY x) AS tokens,
+ IFNULL(REGEXP_CONTAINS(c.block,r'\b(consortium|committee|collaboration|study group|investigators|task force|network|working group)\b'),FALSE) AS collective
+ FROM (SELECT * FROM os_core WHERE shard=__PART__) c
+ JOIN (SELECT * FROM os_features WHERE shard=__PART__) f USING(w,k,ts,shard)
+), prefixed AS (
+ SELECT ref,state,w,k,ts,paper_key,kind,
+ SUBSTR(SHA256(TO_JSON_STRING(STRUCT(kind,seed_key,name_a,name_b,signal))),1,16) AS token
+ FROM positioned p CROSS JOIN UNNEST(ARRAY_CONCAT(
+ IF(account IS NULL OR collective,[],[STRUCT(1 AS kind,0 AS seed_key,'' AS name_a,'' AS name_b,account AS signal)]),
+ ARRAY(SELECT AS STRUCT kind,p.seed AS seed_key,'' AS name_a,'' AS name_b,signal
+       FROM UNNEST(ARRAY_CONCAT(ARRAY(SELECT AS STRUCT 2 AS kind,x AS signal FROM UNNEST(p.institutions) x),
+                               ARRAY(SELECT AS STRUCT 3 AS kind,x AS signal FROM UNNEST(p.coauthors) x)))
+       WHERE p.seed>0 AND NOT collective),
+ ARRAY(SELECT AS STRUCT kind,0 AS seed_key,x AS name_a,y AS name_b,signal
+       FROM UNNEST(p.tokens) x,UNNEST(p.tokens) y,
+       UNNEST(ARRAY_CONCAT(ARRAY(SELECT AS STRUCT 4 AS kind,x AS signal FROM UNNEST(p.institutions) x),
+                          ARRAY(SELECT AS STRUCT 5 AS kind,x AS signal FROM UNNEST(p.coauthors) x)))
+       WHERE x<y AND ARRAY_LENGTH(p.tokens)<=8 AND NOT collective)
+ ))
+)
+SELECT MOD(ABS(MOD(FARM_FINGERPRINT(token),16)),16) AS shard,* FROM prefixed

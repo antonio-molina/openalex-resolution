@@ -1,0 +1,24 @@
+CREATE TEMP TABLE __ROUND_TABLE__ AS
+WITH prior AS (__PRIOR__), eligible AS (
+ SELECT ref_a,ref_b,priority FROM corrected_pair_decisions
+ WHERE decision='compatible' AND NOT EXISTS (SELECT 1 FROM prior p WHERE p.ref=ref_a)
+ AND NOT EXISTS (SELECT 1 FROM prior p WHERE p.ref=ref_b)
+), incident AS (
+ SELECT ref_a AS ref,ref_b AS neighbor,priority FROM eligible
+ UNION ALL SELECT ref_b,ref_a,priority FROM eligible
+), strongest AS (
+ SELECT * FROM incident QUALIFY priority=MAX(priority) OVER(PARTITION BY ref)
+), mutual AS (
+ SELECT a.ref,a.neighbor,a.priority FROM strongest a JOIN strongest b
+ ON a.ref=b.neighbor AND b.ref=a.neighbor AND a.priority=b.priority
+), neighbors AS (
+ SELECT ref,priority,ARRAY_AGG(neighbor) AS adjacent FROM mutual GROUP BY ref,priority
+), neighborhoods AS (
+ SELECT ref,priority,ARRAY(SELECT m FROM UNNEST(ARRAY_CONCAT([ref],adjacent)) m ORDER BY m) AS members
+ FROM neighbors
+), sets AS (
+ SELECT TO_JSON_STRING(members) AS group_key,priority,ANY_VALUE(members) AS members,COUNT(*) AS arrived
+ FROM neighborhoods GROUP BY group_key,priority
+)
+SELECT group_key,priority,members,__ROUND_NUMBER__ AS iteration
+FROM sets WHERE arrived=ARRAY_LENGTH(members) AND arrived BETWEEN 2 AND 64

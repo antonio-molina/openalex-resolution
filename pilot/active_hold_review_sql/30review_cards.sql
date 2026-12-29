@@ -1,0 +1,5 @@
+SELECT profile_ref,canonical_name,account,held_bylines,reason_code,decision,release_hold,
+ forms,name_state,operations,blockers,left_witness,right_witness,replay_review_state,matched_members,
+ historical_names,current_block_count,archive_links,same_name_positions,
+ repeated_work_positions,duplicate_doi_works,historic_repeated,historic_duplicate_doi,explicit_case
+FROM hold_review_selection ORDER BY release_hold DESC,decision,profile_ref

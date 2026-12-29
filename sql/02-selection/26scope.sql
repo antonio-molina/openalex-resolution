@@ -1,0 +1,16 @@
+SELECT candidate,first_ok,selected,COUNT(*) ids,COUNTIF(invalid_extra) errors,COUNTIF(sensitive) sensitive_ids,
+ COUNTIF(coverage_loss) coverage_losses,COUNTIF(extra_decline) extra_declines,
+ COUNTIF(coverage_loss OR extra_decline) any_decline,COUNTIF(value_loss_flag) literal_losses,
+ COUNTIF(value_loss_flag AND NOT coverage_loss) losses_without_coverage_alarm,
+ COUNTIF(lost_bundles>0) lost_bundle_ids,COUNTIF(lost_bundles>0 AND NOT value_loss_flag) bundle_only,
+ COUNTIF(corr_changed) corresponding_lists,COUNTIF(role_changed) positions_or_roles,COUNTIF(fewer_corr) fewer_corresponding,
+ COUNTIF(links_changed) links,COUNTIF(fewer_links) link_decrease,
+ COUNTIF(txt_changed) linked_strings,COUNTIF(fewer_txt) string_decrease,
+ COUNTIF(topic_changed) topics,COUNTIF(topic_lost) topics_lost,
+ COUNTIF(identity_fields_changed) extra_authorship_changes,COUNTIF(identity_fields_changed OR topic_changed) extra_changes,
+ COUNTIF(NOT identity_fields_changed AND NOT topic_changed AND new_count>0) extended_match_nonempty,
+ COUNTIF(new_count=0) empty_latest,COUNTIF(new_count=0 AND old_count>0) lost_lists,
+ COUNTIF(new_count<old_count) fewer_positions,SUM(GREATEST(old_count-new_count,0)) lost_positions,
+ COUNTIF(doi_change) doi_change,COUNTIF(conflicting_doi) different_dois,COUNTIF(flag_change) flag_changes,
+ COUNTIF(title_lost) titles_lost, COUNTIF(aff_delta_count<0) aff_coverage_drop,COUNTIF(orcid_delta<0) orcid_coverage_drop
+FROM exception_test GROUP BY candidate,first_ok,selected ORDER BY ids DESC

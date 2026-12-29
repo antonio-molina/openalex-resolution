@@ -6,11 +6,11 @@ from pathlib import Path
 from .evidence import key, read_extract, require
 
 
-def queues(root):
+def queues(root, evidence_root=None):
     folder = root/'proposals'
     assignments = json.loads((folder/'assignments.json').read_text())
     pairs = json.loads((folder/'decisions.json').read_text())
-    by_key = {key(r):r for r in read_extract(root)}
+    by_key = {key(r):r for r in read_extract(evidence_root or root)}
     buckets = defaultdict(list)
     for a in assignments:
         for reason in a['guards']:
@@ -36,8 +36,10 @@ def queues(root):
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('run',type=Path)
-    root = parser.parse_args().run
-    data = queues(root)
+    parser.add_argument('--evidence',type=Path,help='Frozen extract for a separate results directory')
+    args = parser.parse_args()
+    root = args.run
+    data = queues(root,args.evidence)
     out = root/'proposals/review.json'
     text = json.dumps(data,ensure_ascii=False,sort_keys=True,indent=2)+'\n'
     if out.exists():

@@ -1,0 +1,7 @@
+CREATE TEMP TABLE xid_weak_score___PART__ AS
+SELECT r.w,r.k,r.ref,p.held,p.established,p.conflicting_accounts,
+ xhistory_score(e.payload,h.payload) AS score
+FROM xid_roster___PART__ r JOIN xid_score_requirement___PART__ q USING(w,k)
+JOIN xid_evidence___PART__ e USING(w,k)
+JOIN xid_history h ON h.ref=r.ref JOIN xid_profiles p ON p.ref=r.ref
+WHERE NOT r.can_support_twice AND q.compare_weak AND e.target

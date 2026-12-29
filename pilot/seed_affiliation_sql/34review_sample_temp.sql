@@ -1,0 +1,5 @@
+CREATE TEMP TABLE p2_review_sample AS
+SELECT *
+FROM p2_delta
+QUALIFY ROW_NUMBER() OVER (PARTITION BY y,name_operation ORDER BY
+  SHA256(TO_JSON_STRING(STRUCT(w,ts,k))),w,k)<=3

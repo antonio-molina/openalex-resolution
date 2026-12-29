@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Author split review</title>
+<style>
+:root {color-scheme:light; --ink:#142822; --quiet:#52635d; --line:#d5e0dc; --accent:#075e48; background:#f4f7f5; color:var(--ink); font:16px/1.5 system-ui,sans-serif}
+body {margin:0} header {padding:1.55rem max(1.2rem,4vw); background:#102f26; color:#f3fff9}
+h1,h2,h3,p {margin:0 0 .55rem} h1 {font-size:clamp(1.5rem,4vw,2.4rem);line-height:1.2}
+header p,.meta {font-size:.92rem} header p {margin:0;color:#c5ded4} .meta {color:var(--quiet)}
+main {max-width:1280px;margin:auto;padding:1.35rem;display:grid;grid-template-columns:16rem minmax(0,1fr);gap:1.5rem}
+nav {display:grid;align-content:start;gap:.32rem} nav button {display:flex;justify-content:space-between;text-align:left;background:white;color:var(--ink);padding:.5rem .7rem;border:1px solid var(--line);border-radius:.32rem}
+nav button[aria-current=true] {border-color:var(--accent);background:#dff0e9;font-weight:650}
+button,select,textarea {font:inherit} button,summary {cursor:pointer} button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #188c69;outline-offset:3px}
+section,form {border:1px solid var(--line);border-radius:.55rem;background:white;padding:1rem;margin-bottom:1rem}
+.review {border-left:4px solid #368467} .pill {display:inline-block;background:#e4f1ec;border-radius:20px;padding:.18em .65em;margin:0 0 .6em;font-size:.88rem}
+.byline {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+.byline article {padding:.6rem;background:#f6f9f7;border-radius:.3rem;overflow-wrap:anywhere;font-size:.94rem}
+details {border-top:1px solid var(--line);padding:.55rem 0} summary {font-weight:600}
+label {display:block;font-weight:600;margin:.55rem 0 .2rem} select,textarea {box-sizing:border-box;width:100%;padding:.48rem;border:1px solid #8da49a;border-radius:.32rem;background:white;color:var(--ink)}
+textarea {min-height:5rem} form button {color:white;background:var(--accent);border:0;border-radius:.32rem;padding:.5rem .95rem;margin:.5rem 0}
+#status {display:inline;margin-left:.7rem}
+@media(max-width:720px) {main {grid-template-columns:1fr;padding:.9rem;gap:.7rem} nav {grid-template-columns:repeat(auto-fit,minmax(5rem,1fr))}}
+@media(max-width:460px) {.byline {grid-template-columns:1fr}}
+</style>
+<header><h1>Author split review</h1><p>22 proposed links · fixed 2026 pilot</p></header>
+<main><aside><p id="progress" class="meta" aria-live="polite"></p><nav aria-label="Review cases" id="cases"></nav></aside><div id="view">Loading review cases…</div></main>
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, text, props = {}) {
+  const node = Object.assign(document.createElement(tag), props);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+let data, active, dirty = false;
+function byline(row) {
+  const card = el('article');
+  card.append(el('strong', row.name || 'Unnamed author'),
+    el('p', `${row.date || 'No date'} · Position ${row.offset + 1} of ${row.byline_size}`, {className:'meta'}),
+    el('p', `ORCID ${row.account || 'missing'} · Seed ${row.seed || 'missing'}`, {className:'meta'}),
+    el('p', `${row.key[0]} · Version ${row.key[1]}`, {className:'meta'}),
+    el('p', row.doi || 'No DOI', {className:'meta'}),
+    el('p', row.affiliations.filter(Boolean).join(' · ') || 'No raw affiliation'),
+    el('p', row.guards.length ? 'Holds · ' + row.guards.join(', ') : 'No review holds', {className:'meta'}));
+  return card;
+}
+function comparison(edge) {
+  const part = el('div');
+  const grid = el('div', undefined, {className:'byline'});
+  grid.append(byline(edge.left), byline(edge.right));
+  part.append(el('p', `Shared collaborator names ${edge.shared_team.length} · Shared institutions ${edge.shared_institutions.length} · Same topic ${edge.same_topic ? 'yes' : 'no'}`, {className:'meta'}), grid);
+  return part;
+}
+function blockers(title, edges, empty) {
+  const part = el('section');
+  part.append(el('h3', title + ' · ' + edges.length));
+  if (!edges.length) part.append(el('p', empty, {className:'meta'}));
+  for (const edge of edges) {
+    const details = el('details');
+    details.append(el('summary', `${edge.id} · ${edge.reason === 'account_only_review' ? 'Shared account, missing corroboration' : edge.reason}`), comparison(edge));
+    part.append(details);
+  }
+  return part;
+}
+function navigation() {
+  $('progress').textContent = Object.values(data.reviews).filter(x=>x.verdict).length + ' of ' + data.cases.length + ' reviewed';
+  $('cases').replaceChildren(...data.cases.map(item => {
+    const btn = el('button', item.id + (data.reviews[item.id]?.verdict ? ' ✓' : ''), {type:'button'});
+    btn.setAttribute('aria-current', item.id === active.id);
+    btn.onclick = () => {if (!dirty || confirm('Discard unsaved changes for this case?')) select(item);};
+    return btn;
+  }));
+}
+function select(item) {
+  active = item; dirty = false; navigation();
+  const top = el('section', undefined, {className:'review'});
+  top.append(el('h2', `${item.id} · ${item.support.left.name}`),
+    el('span', data.verdicts[item.classification], {className:'pill'}),
+    el('p', `The focal pair passed. At the time of the attempt, the groups had ${item.attempt_sizes[0]} and ${item.attempt_sizes[1]} positions.`),
+    comparison(item.support));
+  const form = el('form');
+  const verdict = el('select', undefined, {id:'verdict'});
+  for (const [value,label] of Object.entries(data.verdicts)) verdict.add(new Option(label,value));
+  verdict.value = data.reviews[item.id]?.verdict || '';
+  const notes = el('textarea', undefined, {id:'notes',maxLength:3000,value:data.reviews[item.id]?.notes || '',
+    placeholder:'Record which comparison changed your judgment or what evidence is missing.'});
+  const save = el('button','Save review',{type:'submit'});
+  const status = el('p','',{id:'status',className:'meta'});
+  status.setAttribute('aria-live','polite');
+  form.append(el('h3','Your assessment'),el('label','Verdict',{htmlFor:'verdict'}),verdict,
+    el('label','Notes',{htmlFor:'notes'}),notes,save,status);
+  form.oninput = () => {dirty = true; status.textContent = 'Unsaved changes';};
+  form.onsubmit = async ev => {
+    ev.preventDefault(); save.disabled = true;
+    try {
+      const response = await fetch('/api/review',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Review-Token':data.csrf},
+        body:JSON.stringify({id:item.id,verdict:verdict.value,notes:notes.value})});
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      data.reviews[item.id] = result;
+      if (active.id === item.id) {dirty = false; status.textContent = 'Saved locally';}
+      navigation();
+    } catch (e) {status.textContent = e.message;} finally {save.disabled = false;}
+  };
+  $('view').replaceChildren(top, blockers('Comparisons that blocked the merge',item.blockers),
+    blockers('Additional blockers between the final groups',item.later_blockers,'No additional blockers.'),form);
+}
+window.addEventListener('beforeunload', event => {if (dirty) {event.preventDefault();event.returnValue = '';}});
+fetch('/api/cases').then(r=>{if (!r.ok) throw Error('Could not load cases');return r.json();})
+  .then(value=>{data=value;select(value.cases[0]);})
+  .catch(error=>{$('view').textContent=error.message;});
+</script>
+</html>

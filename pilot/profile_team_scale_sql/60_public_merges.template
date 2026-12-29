@@ -1,0 +1,6 @@
+CREATE TEMP TABLE ct_public_merges AS
+SELECT JSON_VALUE(j,'$.a') AS a,JSON_VALUE(j,'$.b') AS b,JSON_VALUE(j,'$.focal') AS focal,
+ JSON_VALUE(j,'$.origin') AS origin,JSON_VALUE(j,'$.outcome') AS outcome,
+ JSON_VALUE(j,'$.explanation') AS explanation,JSON_VALUE_ARRAY(j,'$.sources') AS sources,
+ JSON_VALUE_ARRAY(j,'$.accounts_eliminated') AS accounts_eliminated
+FROM UNNEST(JSON_QUERY_ARRAY(PARSE_JSON(__VERDICTS__))) j

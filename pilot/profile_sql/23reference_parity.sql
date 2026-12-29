@@ -1,0 +1,9 @@
+SELECT FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%E6SZ',ts,'UTC') AS timestamp, k AS author_offset,
+ TO_HEX(SHA256(TO_JSON_STRING(STRUCT('occurrence-v2' AS policy,'https://openalex.org/W1' AS id,ts,k)))) AS ref
+FROM UNNEST([
+ TIMESTAMP '2024-01-02 03:04:05+00',
+ TIMESTAMP '2024-01-02 03:04:05.123+00',
+ TIMESTAMP '2024-01-02 03:04:05.123456+00',
+ TIMESTAMP '2024-01-02 03:04:05.100001+00'
+]) ts CROSS JOIN UNNEST([0,31,255]) k
+ORDER BY timestamp,author_offset

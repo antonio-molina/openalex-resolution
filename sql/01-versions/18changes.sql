@@ -1,0 +1,17 @@
+SELECT COUNT(*) ids,COUNTIF(older.doi IS DISTINCT FROM newer.doi) doi_diff,
+ COUNTIF(older.doi!=newer.doi) conflicting_doi,
+ COUNTIF(older.doi IS NOT NULL AND newer.doi IS NULL) lost_doi,
+ COUNTIF(older.sid IS DISTINCT FROM newer.sid) sid_diff,
+ COUNTIF(older.src IS DISTINCT FROM newer.src) source_type_diff,
+ COUNTIF(older.provenance IS DISTINCT FROM newer.provenance) provenance_diff,
+ COUNTIF(older.pub IS DISTINCT FROM newer.pub) dates_diff,
+ COUNTIF(older.kind IS DISTINCT FROM newer.kind) types_diff,
+ COUNTIF(older.flag IS DISTINCT FROM newer.flag) flags_diff,
+ COUNTIF(older.flag AND NOT newer.flag) cleared_flag, COUNTIF(NOT older.flag AND newer.flag) added_flag,
+ COUNTIF(older.kind='retraction' OR newer.kind='retraction' OR older.flag OR newer.flag) sensitive,
+ COUNTIF(older.positions>newer.positions) fewer,COUNTIF(older.positions<newer.positions) more,
+ COUNTIF(older.positions>0 AND newer.positions=0) lost_list,
+ SUM(IF(older.positions>newer.positions,older.positions-newer.positions,0)) lost_positions,
+ SUM(IF(older.positions<newer.positions,newer.positions-older.positions,0)) gained_positions,
+ MIN(older.ts) min_old, MAX(older.ts) max_old, MIN(newer.ts) min_new, MAX(newer.ts) max_new
+FROM pairs

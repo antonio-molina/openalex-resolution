@@ -1,0 +1,4 @@
+CREATE TEMP TABLE rule_patterns AS
+SELECT fingerprint,MAX(y) AS first_year,ANY_VALUE(candidate_count) AS candidate_count,COUNT(*) AS requests,
+ LOWER(TO_HEX(fingerprint)) IN (__PILOT_CACHE__) AS existing_cache
+FROM rule_requests GROUP BY fingerprint

@@ -1,0 +1,7 @@
+CREATE TEMP TABLE xid_recheck_pairs___PART__ AS
+SELECT r.w,r.k,r.ref
+FROM xid_roster___PART__ r JOIN xid_score_requirement___PART__ q USING(w,k)
+JOIN xid_positions p USING(w,k) LEFT JOIN xid_repeated_tokens t ON t.block=p.block
+LEFT JOIN xid_collective_aliases a ON a.ref=r.ref
+WHERE NOT r.can_support_twice AND q.pruned>0 AND p.shard BETWEEN __START__ AND __END__
+ AND (t.block IS NOT NULL OR a.ref IS NOT NULL)

@@ -1,0 +1,9 @@
+CREATE TEMP TABLE xid_roster___PART__ AS
+WITH all_hits AS (
+ __HIT_UNION__
+), wanted AS (
+ SELECT w,k FROM xid_scope___PART__ WHERE gate='score'
+)
+SELECT h.w,h.k,h.ref,LOGICAL_OR(h.multiple) OR MIN(h.lo)!=MAX(h.hi) AS can_support_twice
+FROM all_hits h JOIN wanted USING(w,k)
+WHERE h.ref IS NOT NULL GROUP BY h.w,h.k,h.ref

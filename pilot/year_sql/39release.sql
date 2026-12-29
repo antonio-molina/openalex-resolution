@@ -1,0 +1,2 @@
+SELECT release_id,state,source_modified_ms,works,authorships,proposed_groups,archive_sha256
+FROM `singular-ally-404614.openalex_resolution_sept26_2026_v1.release_manifest`

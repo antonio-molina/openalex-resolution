@@ -1,0 +1,19 @@
+SELECT a.* REPLACE(
+  COALESCE(r.target,a.profile_ref) AS profile_ref,
+  COALESCE(r.target_state,a.profile_state) AS profile_state,
+  IF(r.source IS NULL,a.reason_code,'compatible_indexed_orcid_complete_link_v1') AS reason_code,
+  IF(r.source IS NULL,a.evidence,TO_JSON(STRUCT(
+    r.account AS effective_orcid,r.source AS source_profile_ref,r.target AS final_profile_ref,
+    r.name_operation AS name_operation,
+    STRUCT(CONCAT('https://openalex.org/W',CAST(r.lw AS STRING)) AS work_id,r.lk AS author_offset,r.lts AS source_updated_at) AS source_witness,
+    STRUCT(CONCAT('https://openalex.org/W',CAST(r.rw AS STRING)) AS work_id,r.rk AS author_offset,r.rts AS source_updated_at) AS target_witness
+  ))) AS evidence,
+  CASE WHEN r.source IS NULL THEN a.explanation
+       WHEN r.target_state='grouped' THEN
+         'The published profile matched this provisional group. The supporting works carry the same effective ORCID and compatible names, and each profile in the group directly supported the established match.'
+       ELSE
+         'This byline remains on a provisional profile. The profiles grouped here have compatible names and share the same effective ORCID on distinct supporting works.'
+  END AS explanation
+)
+FROM `__BASE__.authorship_assignments` a
+LEFT JOIN __ROUTES__ r ON r.source=a.profile_ref

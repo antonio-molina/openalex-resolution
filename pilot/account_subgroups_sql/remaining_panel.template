@@ -1,0 +1,9 @@
+CREATE TEMP TABLE subgroup_panel AS
+SELECT f.account,'bridge_scale' AS cohort,
+ CASE WHEN f.refs<=4 THEN '02-04' WHEN f.refs<=12 THEN '05-12'
+      WHEN f.refs<=40 THEN '13-40' ELSE '41-128' END AS stratum,
+ f.refs AS old_refs,f.positions AS old_positions
+FROM `__OLDFRAME__` f JOIN `__OLDDECISIONS__` d USING(account)
+LEFT JOIN `__PILOT_PANEL__` p USING(account)
+WHERE JSON_VALUE(d.decision,'$.reason')='provisional_component_has_an_unsupported_bridge'
+AND p.account IS NULL

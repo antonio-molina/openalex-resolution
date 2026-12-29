@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><!-- REPORT TITLE --></title>
+<style>
+:root{color-scheme:light;--text:#17272d;--muted:#52666b;--canvas:#f3f6f5;--paper:#fff;--line:#cbd8d6;--accent:#005f52;--wash:#edf6f1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--text);font:16px/1.53 system-ui,sans-serif}
+main{width:min(1120px,100% - 2rem);margin:2.5rem auto 4rem}
+h1{font-size:clamp(1.7rem,5vw,2.7rem);line-height:1.13;letter-spacing:-.043em;margin:.3rem 0 .6rem}
+header p{max-width:72ch;color:var(--muted);margin:0 0 1.15rem}
+label{display:block;font-weight:650;margin-bottom:.3rem}
+input{display:block;background:var(--paper);color:var(--text);border:1px solid var(--line);border-radius:.5rem;padding:.7rem .85rem;width:min(100%,36rem);font:inherit}
+input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#count{color:var(--muted);font-size:.875rem;margin:.75rem 0}
+.case{background:var(--paper);border:1px solid var(--line);border-radius:.7rem;margin:.55rem 0;overflow:hidden}
+.case[hidden]{display:none}
+summary{display:grid;grid-template-columns:1fr minmax(10rem,25%);gap:.9rem;cursor:pointer;padding:.85rem 2rem .85rem 1rem;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';position:absolute;right:.8rem;top:.82rem;color:var(--accent);font-weight:750}
+.case[open]>summary::after{content:'−'}
+.case[open]>summary{background:var(--wash);border-bottom:1px solid var(--line)}
+summary strong{display:block;line-height:1.25;overflow-wrap:anywhere}
+summary span,.muted{display:block;color:var(--muted);font-size:.88rem}
+.summary-profile strong{margin-top:.1rem}
+.card-content{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;padding:1.1rem 1.2rem}
+.card-content section{min-width:0}
+.evidence,.recent,.candidate{border-top:1px solid var(--line);padding-top:.95rem}
+h2{font-size:.96rem;line-height:1.3;margin:0 0 .6rem}
+h3{font-size:.85rem;margin:.8rem 0 .25rem}
+p{margin:.35rem 0 .6rem}
+.paper{font-weight:650;margin:0 0 .1rem}
+.compact{margin:.15rem 0 .4rem}
+a{color:var(--accent);text-decoration-thickness:.07em;text-underline-offset:.15em;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:minmax(5rem,9rem) 1fr;gap:.22rem .45rem;margin:.6rem 0;font-size:.88rem}
+dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+ul,ol{padding-left:1.2rem;margin:.2rem 0 .55rem;font-size:.88rem}
+li{margin-bottom:.32rem;overflow-wrap:anywhere}
+.ref span{display:block;color:var(--muted);font-size:.8rem}
+code{font: .77rem ui-monospace,monospace;overflow-wrap:anywhere}
+@media(max-width:680px){
+ main{margin:1rem auto;width:calc(100% - 1rem)}
+ summary{grid-template-columns:1fr;gap:.55rem}
+ .card-content{grid-template-columns:1fr;gap:1rem;padding:1rem}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><!-- REPORT TITLE --></h1>
+<p><!-- REPORT DESCRIPTION --></p>
+<label for="filter">Search examples</label>
+<input id="filter" type="search" placeholder="Paper title, raw author, profile or affiliation">
+<p id="count" aria-live="polite"><!-- REPORT COUNT --></p>
+</header>
+<!-- REVIEW CARDS -->
+</main>
+<script>
+const input = document.getElementById('filter');
+const count = document.getElementById('count');
+const cases = [...document.querySelectorAll('.case')];
+if (cases.length) cases[0].open = true;
+input.addEventListener('input', () => {
+  const tokens = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let visible = 0;
+  for (const card of cases) {
+    card.hidden = !tokens.every(token => card.dataset.search.toLowerCase().includes(token));
+    if (!card.hidden) visible++;
+  }
+  count.textContent = visible === cases.length ? `${cases.length} examples` : `${visible} of ${cases.length} examples`;
+});
+</script>
+</body>
+</html>

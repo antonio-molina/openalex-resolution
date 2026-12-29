@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from .evidence import key, read_extract, require
-from .rules import VERSION, resolve_block
+from .rules import LEGACY_VERSION, VERSION, VERSIONS, resolve_block
 
 
 def digest(obj):
@@ -30,7 +30,11 @@ def compare_snapshot(previous, current):
                 regrouped=sorted(k for k in old.keys() & new.keys() if old[k]['proposal']!=new[k]['proposal']))
 
 
-def process(rows):
+def process(rows, reviewed=None, *, version=VERSION):
+    from .orcid_policy import apply_block
+
+    require(version in VERSIONS,'Unknown rule version')
+    require(not reviewed or version==LEGACY_VERSION,'Reviewed ORCID approvals require their original baseline rule')
     by_key = {key(r):r for r in rows}
     require(len(by_key)==len(rows),'Nonunique input')
     assignments, decisions, groups, audit = [], [], [], []
@@ -38,8 +42,10 @@ def process(rows):
     seed_index = defaultdict(set)
     accounts = defaultdict(set)
     for block, members in sorted(group_by(rows).items()):
-        attrs, pairs, membership = resolve_block(members)
-        _, _, hidden = resolve_block(members,mask=True)
+        attrs, pairs, membership = resolve_block(members,version=version)
+        _, _, hidden = resolve_block(members,mask=True,version=version)
+        if reviewed:
+            apply_block(pairs,membership,reviewed['blocks'].get(block,[]))
         partitions = defaultdict(list)
         for k,anchor in membership.items():
             partitions[anchor].append(k)
@@ -103,13 +109,13 @@ def process(rows):
                 strata[r['stratum']] += 1
                 assignments.append(dict(key=k,proposal=proposal,status=status,seed=r['seed'],
                     guards=f['guards'],affiliations=f['links'],earlier=r['earlier'],
-                    changes=r['changes'],input_sha256=digest(r),rule_version=VERSION))
+                    changes=r['changes'],input_sha256=digest(r),rule_version=version))
         audit.append(dict(block=block,stratum=members[0]['stratum'],occurrences=len(members),
                           comparisons=len(pairs),proposals=len(partitions),linked_pairs=stats['linked_pairs']))
     require(len(assignments)==len(rows) and len({g['proposal'] for g in groups})==len(groups),
             'Missing or colliding assignments')
     links = [x for a in assignments for x in a['affiliations']]
-    report = dict(rule_version=VERSION, blocks=len(audit),occurrences=len(assignments),
+    report = dict(rule_version=version, blocks=len(audit),occurrences=len(assignments),
         works=len({r['id'] for r in rows}),earlier_works=len({r['id'] for r in rows if r['earlier']}),
         grouped=sum(len(g['members']) for g in groups if len(g['members'])>1),
         proposals=len(groups),status=dict(Counter(g['status'] for g in groups)),
@@ -121,7 +127,21 @@ def process(rows):
         comparison=dict(outcomes),ablation=dict(masked),
         affiliations=dict(Counter(x['reason'] for x in links)),
         mapped_positions=sum(any(x['corroborated'] for x in a['affiliations']) for a in assignments))
-    return dict(assignments=assignments,groups=groups,decisions=decisions,blocks=audit,report=report)
+    result = dict(assignments=assignments,groups=groups,decisions=decisions,blocks=audit,report=report)
+    if reviewed:
+        current = {tuple(a['key']):a['proposal'] for a in assignments}
+        holds = reviewed['holds']
+        require(all(current[tuple(h['left'])]!=current[tuple(h['right'])] for h in holds),'Held pair was linked')
+        report['public_orcid_policy'] = reviewed['version']
+        report['approved_joins'] = len(reviewed['joins'])
+        report['multiple_account_holds'] = len(holds)
+        for a in assignments:
+            if any(tuple(a['key']) in j['members'] for j in reviewed['joins']):
+                a['rule_version'] += '+'+reviewed['version']
+        result['orcid_review'] = dict(version=reviewed['version'],source_bindings=reviewed['source_bindings'],
+                                     joins=[dict(j, proposal=current[j['members'][0]]) for j in reviewed['joins']],
+                                     holds=holds)
+    return result
 
 
 def write_results(root, result, previous=None):
@@ -144,7 +164,21 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('run',type=Path)
     parser.add_argument('--previous',type=Path)
+    parser.add_argument('--output',type=Path,help='Separate results directory for a reviewed rerun')
+    parser.add_argument('--orcid-archive',type=Path)
+    parser.add_argument('--orcid-approvals',type=Path)
+    parser.add_argument('--rule-version',choices=VERSIONS)
     args = parser.parse_args()
-    result = process(read_extract(args.run))
-    write_results(args.run,result,args.previous)
+    require(bool(args.orcid_archive)==bool(args.orcid_approvals),'Supply both ORCID archive and approvals')
+    rows = read_extract(args.run)
+    reviewed = None
+    version = args.rule_version or (LEGACY_VERSION if args.orcid_approvals else VERSION)
+    if args.orcid_approvals:
+        from .orcid_policy import load_plan
+        require(args.output is not None and args.output.resolve()!=args.run.resolve(),'Use a separate output directory')
+        reviewed = load_plan(rows,process(rows,version=version),args.orcid_approvals,args.orcid_archive)
+    result = process(rows,reviewed,version=version)
+    output = args.output or args.run
+    output.mkdir(parents=True,exist_ok=True)
+    write_results(output,result,args.previous or (args.run if reviewed else None))
     print(json.dumps(result['report'],indent=2))

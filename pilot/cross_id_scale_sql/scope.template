@@ -1,0 +1,5 @@
+CREATE TEMP TABLE xid_scope___PART__ AS
+SELECT f.* REPLACE(CASE WHEN f.gate='check_history' THEN
+   IF(EXISTS(SELECT 1 FROM UNNEST(f.profile_refs) ref JOIN xid_profiles p USING(ref) WHERE p.bylines>180),
+      'profile_history_bound','score') ELSE f.gate END AS gate)
+FROM xid_frame___PART__ f

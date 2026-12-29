@@ -1,0 +1,23 @@
+CREATE TEMP TABLE xid_decisions___PART__ AS
+WITH ranked AS (
+ SELECT w,k,COUNT(*) AS plausible,
+   ARRAY_AGG(STRUCT(ref,points,publications,kind,NOT established OR held OR conflicting_accounts AS blocked,
+     components,proof) ORDER BY points DESC,ref LIMIT 2) AS ranked
+ FROM xid_scores___PART__ WHERE publications>0 AND ((NOT duplicate AND NOT conflict) OR held OR conflicting_accounts)
+ GROUP BY w,k
+), joined AS (
+ SELECT s.w,s.k,s.candidates,r.plausible,r.ranked[SAFE_OFFSET(0)] AS best,
+    r.ranked[SAFE_OFFSET(1)] AS rival,s.gate,IFNULL(q.pruned,0) AS pruned
+ FROM xid_scope___PART__ s LEFT JOIN ranked r USING(w,k)
+ LEFT JOIN xid_score_requirement___PART__ q USING(w,k)
+)
+SELECT w,k,candidates,IFNULL(plausible,0) AS plausible,best,rival,pruned,
+ IF(pruned>0,GREATEST(IFNULL(rival.points,0),7),rival.points) AS runner_up_bound,
+ pruned>0 AND IFNULL(rival.points,0)<7 AS bound_used,
+ CASE WHEN gate!='score' THEN gate
+      WHEN best.kind IS NULL THEN 'insufficient_independent_corroboration'
+      WHEN best.blocked THEN 'leading_profile_unavailable_as_anchor'
+      WHEN best.points-IF(pruned>0,GREATEST(IFNULL(rival.points,0),7),rival.points)<3
+          THEN 'competing_profiles_without_clear_lead'
+      ELSE best.kind END AS reason
+FROM joined

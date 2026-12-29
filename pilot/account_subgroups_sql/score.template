@@ -1,0 +1,3 @@
+CREATE TEMP TABLE subgroup_score___SHARD__ AS
+SELECT account,subgroup_cluster(payload) AS decisions
+FROM indexed_payload WHERE shard=__SHARD__

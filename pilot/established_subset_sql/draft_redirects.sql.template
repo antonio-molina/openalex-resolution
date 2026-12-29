@@ -1,0 +1,7 @@
+-- Existing keys and their evidence survive; existing aliases pointing to a
+-- retired profile go directly to the new survivor.
+SELECT r.previous_ref,COALESCE(d.new_ref,r.profile_ref) AS profile_ref,r.evidence_json
+FROM `__BASE__.profile_redirects` r
+LEFT JOIN `__DRAFT_REDIRECTS__` d ON r.profile_ref=d.old_ref
+UNION ALL
+SELECT old_ref,new_ref,evidence_json FROM `__DRAFT_REDIRECTS__`

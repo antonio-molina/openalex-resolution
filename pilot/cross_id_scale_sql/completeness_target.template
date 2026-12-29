@@ -1,0 +1,19 @@
+WITH target_expected AS (
+ SELECT w,k,candidates AS expected
+ FROM xid_scope___PART__ WHERE gate='score'
+), target_actual AS (
+ SELECT w,k,COUNT(*) AS actual,COUNT(DISTINCT ref) AS distinct_actual
+ FROM xid_scores___PART__ GROUP BY w,k
+), roster AS (
+ SELECT w,k,COUNT(*) AS roster_count,COUNT(DISTINCT ref) AS distinct_roster
+ FROM xid_roster___PART__ GROUP BY w,k
+), audited AS (
+ SELECT e.expected, a.actual, a.distinct_actual, r.roster_count, r.distinct_roster, IFNULL(p.pruned,0) AS pruned
+ FROM target_expected e FULL JOIN target_actual a USING(w,k) FULL JOIN roster r USING(w,k)
+ LEFT JOIN xid_score_requirement___PART__ p USING(w,k)
+)
+SELECT COUNTIF(expected IS NOT NULL) AS scored_targets,SUM(expected) AS expected_candidate_scores,
+ SUM(IFNULL(actual,0)) AS actual_candidate_scores,SUM(pruned) AS safely_pruned_candidates,
+ COUNTIF(expected IS DISTINCT FROM IFNULL(actual,0)+pruned OR expected IS DISTINCT FROM roster_count
+   OR roster_count IS DISTINCT FROM distinct_roster OR actual IS DISTINCT FROM distinct_actual) AS incomplete_shortlists
+FROM audited

@@ -1,0 +1,13 @@
+-- Upload the audited SQLite assignments table to a review-approved destination only.
+-- The primary key is (work_id, source_updated_at, author_offset).
+-- A validation query must verify every overlay row joins the pinned baseline
+-- under both its exact byline key and its previous reference.
+SELECT a.* REPLACE(
+ COALESCE(d.profile_ref,a.profile_ref) AS profile_ref,
+ COALESCE(d.reason_code,a.reason_code) AS reason_code,
+ IF(d.work_id IS NULL,a.evidence,PARSE_JSON(d.evidence_json)) AS evidence
+)
+FROM `__BASE__.authorship_assignments` a
+LEFT JOIN `__DRAFT_ASSIGNMENTS__` d
+ ON d.work_id=a.work_id AND CAST(d.source_updated_at AS TIMESTAMP)=a.source_updated_at
+ AND d.author_offset=a.author_offset AND d.previous_ref=a.profile_ref

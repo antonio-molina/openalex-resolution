@@ -1,0 +1,60 @@
+WITH resolved AS (
+ SELECT b.work_id,b.source_updated_at,b.author_offset,
+        COALESCE(d.profile_ref,b.profile_ref) AS profile_ref,
+        CASE WHEN d.profile_ref IS NOT NULL THEN 'grouped'
+             WHEN g.replay_review_state IN ('held','hold_pending_indexed_doi_review') OR b.profile_state='grouped_on_hold'
+               THEN 'grouped_on_hold'
+             ELSE b.profile_state END AS profile_state,
+        COALESCE(
+           d.reason_code,
+           CASE WHEN g.replay_review_state='hold_pending_indexed_doi_review' THEN 'hold_pending_indexed_doi_review'
+                WHEN g.replay_review_state='held' OR b.profile_state='grouped_on_hold' THEN 'hold_grouped_attribution'
+                WHEN b.profile_state='held' AND NOT STARTS_WITH(b.disposition,'hold_') THEN 'hold_explicit_identity_review'
+                WHEN b.profile_state='grouped' THEN 'shared_orcid_and_name'
+                ELSE b.disposition END) AS reason_code,
+        d.raw_name,
+        COALESCE(d.canonical_name,g.canonical_name) AS profile_name,
+        COALESCE(d.orcid,g.orcid) AS orcid,
+        d.name_operation,
+        d.profile_ref IS NOT NULL AS changed
+ FROM `singular-ally-404614.openalex_resolution_sept26_replay_2014_2026_v1.authorship_assignments` b
+ LEFT JOIN update_delta_rows d ON b.work_id=CONCAT('https://openalex.org/W',CAST(d.work_num AS STRING))
+      AND b.source_updated_at=d.source_updated_at AND b.author_offset=d.author_offset
+ LEFT JOIN `singular-ally-404614.openalex_resolution_sept26_replay_2014_2026_v1.group_profiles` g
+      ON b.profile_ref=g.profile_ref
+), decisions AS (
+ SELECT *,
+        IF(REGEXP_CONTAINS(orcid,r'^[0-9]{15}[0-9X]$'),
+             CONCAT(SUBSTR(orcid,1,4),'-',SUBSTR(orcid,5,4),'-',SUBSTR(orcid,9,4),'-',SUBSTR(orcid,13,4)),orcid) AS display_orcid
+ FROM resolved
+), final_assignments AS (
+ SELECT work_id,source_updated_at,author_offset,profile_ref,profile_state,reason_code,changed,
+        STRUCT(raw_name AS reported_name,profile_name AS profile_name,display_orcid AS matched_orcid,
+               name_operation AS name_comparison) AS evidence,
+ CASE
+  WHEN changed THEN CONCAT('This work lists ',raw_name,' with ORCID ',display_orcid,
+          '. Other works on the profile for ',profile_name,' report the same ORCID. ',
+          CASE name_operation WHEN 'normalized_full_name' THEN 'The full name agrees with the profile name.'
+            WHEN 'same_normalized_name_tokens' THEN 'The names have the same normalized name tokens.'
+            ELSE 'The names agree after matching initials or allowing omitted name parts.' END)
+  WHEN reason_code='shared_orcid_and_name' THEN CONCAT('The ORCID and author name on this work support the profile for ',
+          COALESCE(profile_name,'this researcher'),IF(display_orcid IS NULL,'.',CONCAT(' with ORCID ',display_orcid,'.')))
+  WHEN reason_code='hold_pending_indexed_doi_review' THEN 'The profile link is held while a retraction-index attribution is reviewed.'
+  WHEN reason_code='hold_grouped_attribution' THEN 'This work remains linked to its current profile while an identity or attribution concern is reviewed.'
+  WHEN reason_code='hold_explicit_identity_review' THEN 'An explicit identity hold protects this authorship while its attribution is reviewed.'
+  WHEN reason_code='hold_invalid_orcid' THEN 'This authorship has a reported ORCID that failed validation.'
+  WHEN reason_code='hold_orcid_conflict' THEN 'The evidence associated with the reported ORCID conflicts and needs identity review.'
+  WHEN reason_code='hold_sensitive' THEN 'This attribution requires review because the work is sensitive.'
+  WHEN reason_code='hold_incomplete_or_group_name' THEN 'The byline is incomplete or names a group, so the authorship needs review.'
+  WHEN reason_code='hold_repeated_name' THEN 'The byline repeats the name in distinct author positions, so this authorship needs review.'
+  WHEN reason_code IN ('hold_same_doi','hold_cross_year_doi') THEN 'The identity appears on multiple records for the same DOI, so this authorship needs review.'
+  WHEN reason_code='hold_version_change' THEN 'The selected work version has a material authorship or affiliation change that needs review.'
+  WHEN reason_code='hold_identity_and_indexed_doi_review' THEN 'This authorship is held for identity and retraction-index review.'
+  WHEN profile_state='held' THEN 'This authorship remains separate while a protected attribution is reviewed.'
+  WHEN reason_code='unresolved_missing_name' THEN 'A usable name is missing, so this authorship has a separate provisional profile.'
+  WHEN reason_code='unresolved_single_account' THEN 'The reported ORCID has insufficient compatible work evidence for a shared profile.'
+  WHEN reason_code='unresolved_no_orcid' THEN 'A usable ORCID is missing, so this authorship has a separate provisional profile.'
+  ELSE 'The available evidence is insufficient to attach this authorship to a shared profile.'
+ END AS explanation
+ FROM decisions
+)

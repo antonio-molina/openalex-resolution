@@ -1,0 +1,22 @@
+{
+  "version": "broader-topics-pilot-v1",
+  "families": [
+    {
+      "label": "skin disease and dermatologic treatment",
+      "pattern": "\\b(?:dermatolog\\w*|skin diseases?|cutaneous disorders?|psoriasis|eczema|atopic dermatitis|seborrheic dermatitis)\\b",
+      "sources": [
+        "https://meshb.nlm.nih.gov/record/ui?name=Skin+Diseases",
+        "https://meshb.nlm.nih.gov/record/ui?ui=D011565"
+      ]
+    },
+    {
+      "label": "functional mobility and physical rehabilitation",
+      "pattern": "\\b(?:physical rehabilitation|functional mobility|mobility limitation|(?:balance|walking|gait|falls) prevention|gait (?:training|assessment|rehabilitation)|prosthe(?:sis|ses|tic|tics)|amputee\\w*|postrehabilitation|rehabilitation robotics|walking aids?)\\b",
+      "sources": [
+        "https://www.who.int/news-room/fact-sheets/detail/rehabilitation/",
+        "https://www.who.int/news-room/fact-sheets/detail/assistive-technology",
+        "https://iris.who.int/bitstream/handle/10665/340962/9789240021914-eng.pdf#page=150"
+      ]
+    }
+  ]
+}

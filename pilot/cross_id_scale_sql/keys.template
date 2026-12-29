@@ -1,0 +1,14 @@
+CREATE TEMP TABLE xid_keys___PART__
+PARTITION BY RANGE_BUCKET(shard, GENERATE_ARRAY(0, 4, 1)) AS
+WITH signal_keys AS (
+ SELECT p.w,p.k,p.ref,p.pending,p.state='grouped' AND NOT COALESCE(p.explicit_hold,FALSE) AS grouped,
+   SUBSTR(SHA256(CONCAT(pair,':',marker)),1,16) AS key
+ FROM xid_positions p JOIN xid_name_keys n USING(block)
+ CROSS JOIN UNNEST(n.pairs) pair
+ CROSS JOIN UNNEST(ARRAY_CONCAT(
+   ARRAY(SELECT CONCAT('I:',value) FROM UNNEST(p.institutions) value),
+   ARRAY(SELECT CONCAT('C:',value) FROM UNNEST(p.coauthors) value WHERE value!=''))) marker
+ WHERE p.shard BETWEEN __START__ AND __END__
+)
+SELECT DISTINCT ABS(MOD(FARM_FINGERPRINT(key),4)) AS shard,w,k,ref,pending,grouped,key
+FROM signal_keys

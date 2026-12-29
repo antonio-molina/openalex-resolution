@@ -1,0 +1,2 @@
+CREATE TEMP TABLE m_context_works AS
+SELECT w1 AS w FROM m_context UNION DISTINCT SELECT w2 FROM m_context

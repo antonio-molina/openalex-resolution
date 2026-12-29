@@ -1,0 +1,34 @@
+CREATE TEMP TABLE os_edges___KEY_SHARD_PAD__ AS
+WITH incoming_positions AS (
+ __KEY_UNION_PARTITION__
+), matched AS (
+ SELECT q.w,q.k,q.ts,q.ref AS source,a.ref AS target,q.kind,p
+ FROM incoming_positions q JOIN os_roster___KEY_SHARD_PAD__ r USING(kind,token)
+ LEFT JOIN UNNEST(IF(r.established<=12,r.targets,[])) a
+ LEFT JOIN UNNEST(a.witnesses) p ON q.w!=p.w AND q.paper_key!=p.paper_key
+ WHERE q.state='provisional' AND (r.established>12 OR p.w IS NOT NULL)
+), context AS (
+ SELECT m.*, IFNULL(l.subfield=h.subfield,FALSE) AS family,
+ IFNULL(l.topic=h.topic,FALSE) AS topic,
+ IFNULL(ABS(l.year-h.year)<=5,FALSE) AS close_years
+ FROM matched m JOIN `__WORKS__` l ON l.w=m.w AND l.ts=m.ts
+ LEFT JOIN `__WORKS__` h ON h.w=m.p.w AND h.ts=m.p.ts
+), unique_witness AS (
+ SELECT w,k,ts,source,target,p,
+  LOGICAL_OR(kind=1) AS account_hit,LOGICAL_OR(kind IN (2,3)) AS seed_hit,
+  LOGICAL_OR(kind IN (2,4)) AS aff_hit,LOGICAL_OR(kind IN (3,5)) AS team_hit,
+  LOGICAL_OR(kind=4 AND family AND close_years) AS nearby_aff,LOGICAL_OR(topic) AS same_topic,
+  LOGICAL_OR(target IS NULL AND kind=1) AS account_bound,
+  LOGICAL_OR(target IS NULL AND kind!=1) AS context_bound
+ FROM context GROUP BY w,k,ts,source,target,p
+)
+SELECT w,k,ts,source,target,LOGICAL_OR(account_hit) AS same_account,
+ LOGICAL_OR(seed_hit) AS seed_context,LOGICAL_OR(nearby_aff) AS aff_context,
+ LOGICAL_OR(same_topic) AS same_topic,
+ ARRAY_AGG(DISTINCT IF(aff_hit,p.paper_key,NULL) IGNORE NULLS LIMIT 2) AS aff_papers,
+ ARRAY_AGG(DISTINCT IF(team_hit,p.paper_key,NULL) IGNORE NULLS LIMIT 2) AS team_papers,
+ ARRAY_AGG(DISTINCT IF(aff_hit OR team_hit,p.paper_key,NULL) IGNORE NULLS LIMIT 2) AS context_papers,
+ ARRAY_AGG(IF(p.w IS NULL,NULL,STRUCT(p.w,p.k,p.ts,account_hit,seed_hit,aff_hit,team_hit,nearby_aff,same_topic))
+   IGNORE NULLS ORDER BY account_hit DESC,seed_hit DESC,team_hit DESC,same_topic DESC,p.w DESC,p.k LIMIT 3) AS evidence,
+ LOGICAL_OR(account_bound) AS broad_account,LOGICAL_OR(context_bound) AS broad_context
+FROM unique_witness GROUP BY w,k,ts,source,target

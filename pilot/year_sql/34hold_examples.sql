@@ -1,0 +1,3 @@
+SELECT published_ref,block,n_2026,earlier_positions,name_or_work_conflict,cross_year_doi,accepted_2025
+FROM anchor_impact WHERE name_or_work_conflict OR cross_year_doi
+ORDER BY FARM_FINGERPRINT(published_ref),published_ref LIMIT 60

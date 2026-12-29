@@ -1,0 +1,17 @@
+CREATE TEMP TABLE xid_score_requirement___PART__ AS
+WITH strong AS (
+ SELECT w,k,ARRAY_AGG(STRUCT(SAFE_CAST(JSON_VALUE(score,'$.points') AS INT64) AS points,
+   JSON_VALUE(score,'$.kind') AS kind,ref)
+   ORDER BY SAFE_CAST(JSON_VALUE(score,'$.points') AS INT64) DESC,ref LIMIT 1)[OFFSET(0)] AS best
+ FROM xid_strong_score___PART__
+ WHERE SAFE_CAST(JSON_VALUE(score,'$.publications') AS INT64)>0
+  AND ((JSON_VALUE(score,'$.duplicate')='false' AND JSON_VALUE(score,'$.conflict')='false') OR held OR conflicting_accounts)
+ GROUP BY w,k
+), lower_ceiling AS (
+ SELECT w,k,COUNTIF(NOT can_support_twice) AS weak_rivals
+ FROM xid_roster___PART__ GROUP BY w,k
+)
+SELECT l.w,l.k,l.weak_rivals,
+ COALESCE(s.best.kind IS NOT NULL AND s.best.points<10,FALSE) AS compare_weak,
+ IF(COALESCE(s.best.kind IS NOT NULL AND s.best.points<10,FALSE),0,l.weak_rivals) AS pruned
+FROM lower_ceiling l LEFT JOIN strong s USING(w,k)

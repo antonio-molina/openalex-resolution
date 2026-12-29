@@ -1,0 +1,12 @@
+CREATE TEMP TABLE xid_index___PART__ AS
+WITH all_postings AS (
+ __KEY_UNION__
+), compact AS (
+ SELECT key,ref,ARRAY_AGG(DISTINCT w ORDER BY w LIMIT 3) AS works,
+   LOGICAL_OR(grouped) AS grouped,LOGICAL_OR(pending) AS has_pending
+ FROM all_postings GROUP BY key,ref
+)
+SELECT key,COUNT(*) AS refs,
+ ARRAY_AGG(STRUCT(ref,works,grouped) ORDER BY ref LIMIT 192) AS profiles
+FROM compact
+GROUP BY key HAVING LOGICAL_OR(has_pending)

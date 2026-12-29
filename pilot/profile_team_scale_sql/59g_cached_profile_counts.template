@@ -1,0 +1,6 @@
+WITH profiles AS (
+ SELECT DISTINCT profile_ref FROM UNNEST(JSON_VALUE_ARRAY(PARSE_JSON(__CACHED_REFS__))) profile_ref
+)
+SELECT p.profile_ref,COUNT(*) AS claims FROM ct_histories p JOIN profiles USING(profile_ref)
+JOIN ct_profiles f USING(profile_ref)
+WHERE p.account=f.account GROUP BY p.profile_ref

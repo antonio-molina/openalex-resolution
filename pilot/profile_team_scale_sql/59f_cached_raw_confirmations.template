@@ -1,0 +1,11 @@
+WITH keys AS (
+ SELECT CAST(JSON_VALUE(j,'$.w') AS INT64) AS w,CAST(JSON_VALUE(j,'$.k') AS INT64) AS k,
+  TIMESTAMP_MICROS(CAST(JSON_VALUE(j,'$.source_updated_at_us') AS INT64)) AS ts,
+  JSON_VALUE(j,'$.profile_ref') AS profile_ref,JSON_VALUE(j,'$.account') AS account
+ FROM UNNEST(JSON_QUERY_ARRAY(PARSE_JSON(__CACHED_POSITIONS__))) j
+)
+SELECT s.w,s.k,s.ts,UNIX_MICROS(s.ts) AS source_updated_at_us,s.profile_ref,s.account,paper.doi,
+ ARRAY(SELECT AS STRUCT off AS k,x.element.raw_author_name AS name,x.element.raw_orcid AS orcid
+ FROM UNNEST(paper.authorships.list) x WITH OFFSET off ORDER BY off) AS authors
+FROM keys s JOIN ct_histories h USING(w,k,ts,profile_ref,account)
+JOIN `__RAW__` paper ON paper.id=CONCAT('https://openalex.org/W',s.w) AND paper.updated_date=s.ts

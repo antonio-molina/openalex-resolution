@@ -1,11 +1,12 @@
 """Synthetic public fixtures. No account, private sample or cloud connection required."""
 import unittest
 
+from pilot.budget import CUMULATIVE_LIMIT_USD
 from pilot.evidence import check_blocks, key, orcid
 from pilot.extract import budget, statement, SQL
 from pilot.panel import render
 from pilot.resolve import process, compare_snapshot
-from pilot.rules import affiliations, complete_link, resolve_block
+from pilot.rules import LEGACY_VERSION, affiliations, complete_link, resolve_block
 
 
 def occurrence(n, **changes):
@@ -47,6 +48,25 @@ class PilotTests(unittest.TestCase):
                       occurrence(2,doi='doi-1'),occurrence(2,raw_orcid=None)]:
             _,_,m=resolve_block([occurrence(1),other])
             self.assertEqual(len(set(m.values())),2)
+
+    def test_same_valid_orcid_and_full_name_are_sufficient(self):
+        rows = [occurrence(1, raw_affiliations=[], catalog=[], topic='a'),
+                occurrence(2, raw_orcid='https://orcid.org/0000-0002-1825-0097',
+                           raw_affiliations=[], catalog=[], topic='b')]
+        _, pairs, membership = resolve_block(rows)
+        edge = next(iter(pairs.values()))
+        self.assertEqual(edge['reason'], 'account_full_name')
+        self.assertTrue(edge['compatible'])
+        self.assertEqual(len(set(membership.values())), 1)
+        self.assertEqual(len(set(resolve_block(rows, version=LEGACY_VERSION)[2].values())), 2)
+        self.assertEqual(len(set(resolve_block(rows, mask=True)[2].values())), 2)
+
+    def test_same_orcid_with_short_name_or_invalid_checksum_stays_separate(self):
+        for changes in (dict(block='s person'), dict(raw_orcid='0000-0002-1825-0098')):
+            rows = [occurrence(i, raw_affiliations=[], catalog=[], **changes) for i in (1, 2)]
+            self.assertEqual(len(set(resolve_block(rows)[2].values())), 2)
+        with self.assertRaises(ValueError):
+            resolve_block([occurrence(1),occurrence(2,block='other person')])
 
     def test_nontransitive(self):
         edges={(1,2):True,(2,3):True,(1,3):False}
@@ -91,7 +111,9 @@ class PilotTests(unittest.TestCase):
         self.assertNotIn("o'example",panel)
         self.assertFalse(budget(101*2**30,0,23.38)[1])
         self.assertFalse(budget(10**8,15,23.38)[1])
-        self.assertFalse(budget(10**8,2,94)[1])
+        self.assertEqual(CUMULATIVE_LIMIT_USD,300)
+        self.assertTrue(budget(10**8,2,94)[1])
+        self.assertFalse(budget(10**8,2,CUMULATIVE_LIMIT_USD-6)[1])
         self.assertTrue(budget(10**8,0,23.38)[1])
         for path in SQL.glob('*.sql'):
             statement(path)

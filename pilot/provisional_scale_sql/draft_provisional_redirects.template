@@ -1,0 +1,10 @@
+WITH previous_refs AS (
+  SELECT CONCAT('scitility-provisional:',LOWER(TO_HEX(SHA256(TO_JSON_STRING(STRUCT(
+         k AS author_offset,'singular-ally-404614.openalex_sept26.works_raw' AS snapshot,
+         FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%E6SZ',ts,'UTC') AS source_updated_at,
+         CONCAT('https://openalex.org/W',CAST(w AS STRING)) AS work_id)))))) AS previous_ref,
+         profile_ref,reason_code
+  FROM `__DRAFT__` WHERE previously_provisional
+)
+SELECT previous_ref,profile_ref,reason_code
+FROM previous_refs WHERE previous_ref!=profile_ref

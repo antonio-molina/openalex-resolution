@@ -1,0 +1,17 @@
+CREATE TEMP TABLE corrected_generic_edges___SHARD__ AS
+WITH potential AS (
+ SELECT l.profile_ref AS ref_a,r.profile_ref AS ref_b,seed,kind,signature,l.block AS left_name,r.block AS right_name,
+  l.witness AS left_witness,r.witness AS right_witness
+ FROM corrected_feature_buckets___SHARD__ b CROSS JOIN UNNEST(peers) l CROSS JOIN UNNEST(peers) r
+ WHERE b.profiles<=64 AND b.positions<=256 AND l.profile_ref<r.profile_ref
+  AND (l.profile_state!='provisional' OR r.profile_state!='provisional' OR b.seed_corrected)
+), matches AS (
+ SELECT * FROM potential
+ WHERE CASE WHEN left_name=right_name THEN TRUE ELSE corrected_name_check(
+   [TO_JSON_STRING([left_name,left_name,NORMALIZE(left_name,NFD)])],
+   [TO_JSON_STRING([right_name,right_name,NORMALIZE(right_name,NFD)])],TRUE)='compatible' END
+)
+SELECT ref_a,ref_b,ARRAY_AGG(STRUCT(seed,kind,signature,left_name,right_name,left_witness,right_witness)
+ ORDER BY kind IN ('shared_valid_coauthor_orcid','shared_rare_coauthor_name') DESC,
+ left_name=right_name DESC,left_witness.w DESC,right_witness.w DESC,seed,signature LIMIT 1)[OFFSET(0)] AS proof
+FROM matches GROUP BY ref_a,ref_b

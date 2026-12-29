@@ -1,0 +1,7 @@
+CREATE TEMP TABLE ct_collaborators AS
+SELECT profile_ref,FARM_FINGERPRINT(profile_ref) AS collaborator
+FROM `__FINAL__`
+WHERE state='grouped'
+GROUP BY profile_ref
+HAVING COUNT(DISTINCT w)<=180 AND COUNT(DISTINCT w)>=2 AND NOT LOGICAL_OR(held)
+QUALIFY COUNT(*) OVER(PARTITION BY FARM_FINGERPRINT(profile_ref))=1
